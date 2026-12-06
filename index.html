@@ -154,11 +154,16 @@ function credentialsReady() {
 }
 
 async function startScanner() {
-  if (busy || scanner || !credentialsReady()) return;
+  if (busy || !credentialsReady()) return;
 
   document.getElementById('start').disabled = true;
 
   try {
+    await stopScanner();
+
+    document.getElementById('start').disabled = true;
+    document.getElementById('reader').innerHTML = '';
+
     scanner = new Html5Qrcode('reader');
 
     await scanner.start(
@@ -168,9 +173,10 @@ async function startScanner() {
       () => {}
     );
 
-    showResult('Ready to scan');
+    if (!busy) showResult('Ready to scan');
 
   } catch (err) {
+    await stopScanner();
     scanner = null;
     document.getElementById('start').disabled = false;
     showResult('Camera error: ' + err, 'error');
@@ -179,12 +185,24 @@ async function startScanner() {
 
 async function stopScanner() {
   if (scanner) {
+    const currentScanner = scanner;
+
     try {
-      await scanner.stop();
-      scanner.clear();
-    } catch (err) {}
+      await currentScanner.stop();
+    } catch (err) {
+      console.warn(err);
+    }
+
+    try {
+      currentScanner.clear();
+    } catch (err) {
+      console.warn(err);
+    }
+
     scanner = null;
   }
+
+  document.getElementById('reader').innerHTML = '';
   document.getElementById('start').disabled = busy;
 }
 
