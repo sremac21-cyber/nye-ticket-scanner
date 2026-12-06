@@ -1,128 +1,274 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NEW YEAR 2027 - Scanner</title>
+<title>NYE 2027 - Entry Scanner</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <style>
+* { box-sizing: border-box; }
 body {
-  background: #101010;
-  color: white;
+  background: #111;
+  color: #eee;
   font-family: Arial, sans-serif;
-  text-align: center;
+  margin: 0;
   padding: 20px;
 }
-h1 {
-  color: #c9a45c;
-  font-size: 24px;
-}
-.panel {
+.container {
   max-width: 500px;
   margin: auto;
-  background: #1b1b1b;
-  border: 1px solid #c9a45c;
-  border-radius: 15px;
+}
+.brand {
+  color: #c9a45c;
+  letter-spacing: 3px;
+  font-size: 14px;
+  text-align: center;
+}
+h1 {
+  text-align: center;
+  font-size: 25px;
+}
+.panel {
+  background: #1c1c1c;
+  border: 1px solid #55472e;
+  border-radius: 16px;
   padding: 20px;
 }
-button {
+label {
+  display: block;
+  color: #c9a45c;
+  margin-top: 15px;
+  font-size: 13px;
+}
+input, button {
   width: 100%;
-  padding: 17px;
-  margin-top: 12px;
-  background: #c9a45c;
-  color: black;
-  border: 0;
+  padding: 15px;
+  margin-top: 8px;
   border-radius: 8px;
-  font-weight: bold;
   font-size: 16px;
 }
+input {
+  background: #111;
+  color: white;
+  border: 1px solid #655638;
+}
+button {
+  background: #c9a45c;
+  color: #111;
+  font-weight: bold;
+  border: none;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+}
+.secondary {
+  background: #333;
+  color: white;
+}
 #reader {
-  width: 100%;
   margin-top: 15px;
+  overflow: hidden;
 }
 #result {
-  background: #292929;
-  padding: 15px;
+  padding: 20px;
   margin-top: 15px;
-  border-radius: 8px;
-  overflow-wrap: anywhere;
+  border-radius: 10px;
+  background: #292929;
+  text-align: center;
+  white-space: pre-line;
+  font-size: 20px;
+  font-weight: bold;
+}
+.success {
+  background: #123d25 !important;
+  color: #65e59a;
+}
+.error {
+  background: #481b1b !important;
+  color: #ff8585;
 }
 </style>
 </head>
 
 <body>
+<div class="container">
+  <div class="brand">NEW YEAR'S EVE 2027</div>
+  <h1>ENTRY &amp; TICKET CONTROL</h1>
 
-<h1>NEW YEAR'S EVE 2027</h1>
+  <div class="panel">
+    <label>STAFF NAME</label>
+    <input id="staff" placeholder="Enter your staff name">
 
-<div class="panel">
-  <h2>Entrance Scanner</h2>
+    <label>STAFF PIN</label>
+    <input id="pin" type="password"
+      placeholder="Enter staff PIN">
 
-  <div id="reader"></div>
+    <button id="start" onclick="startScanner()">
+      START CAMERA SCANNER
+    </button>
 
-  <div id="result">Ready to scan</div>
+    <div id="reader"></div>
 
-  <button onclick="startScanner()">
-    START CAMERA SCANNER
-  </button>
+    <div id="result">Ready to scan</div>
 
-  <button onclick="stopScanner()">
-    STOP SCANNER
-  </button>
+    <button class="secondary" onclick="stopScanner()">
+      STOP CAMERA
+    </button>
+
+    <label>MANUAL TOKEN ENTRY</label>
+    <input id="manual" placeholder="Paste ticket token or URL">
+    <button onclick="manualScan()">CHECK TICKET</button>
+  </div>
 </div>
 
 <script>
+const API = 'https://script.google.com/macros/s/AKfycbzZvsTkqZmbeGMJmqJxma4cnnVwISK8F654VDPW7uB4ZBAdEVEgrRuQp6Q0IxGhD_-9/exec';
+
 let scanner = null;
 let busy = false;
 
-async function startScanner() {
-  if (scanner || busy) return;
-  busy = true;
+function showResult(text, type = '') {
+  const el = document.getElementById('result');
+  el.textContent = text;
+  el.className = type;
+}
 
-  const result = document.getElementById('result');
+function getToken(text) {
+  try {
+    return new URL(text).searchParams.get('t') || '';
+  } catch {
+    return text.trim();
+  }
+}
+
+function credentialsReady() {
+  if (!document.getElementById('staff').value.trim() ||
+      !document.getElementById('pin').value) {
+    showResult('Enter staff name and PIN.', 'error');
+    return false;
+  }
+  return true;
+}
+
+async function startScanner() {
+  if (busy || scanner || !credentialsReady()) return;
+
+  document.getElementById('start').disabled = true;
 
   try {
     scanner = new Html5Qrcode('reader');
 
     await scanner.start(
       { facingMode: 'environment' },
-      { fps: 15, qrbox: 230 },
-      text => {
-        result.style.color = '#56d18b';
-        result.textContent = 'QR CODE DETECTED';
-      },
+      { fps: 10, qrbox: { width: 230, height: 230 } },
+      text => processScan(text),
       () => {}
     );
 
-    result.style.color = 'white';
-    result.textContent = 'Camera ready. Scan a QR code.';
-  } catch (error) {
+    showResult('Ready to scan');
+
+  } catch (err) {
     scanner = null;
-    result.style.color = '#ef6565';
-    result.textContent = 'Camera error: ' + error;
-  } finally {
-    busy = false;
+    document.getElementById('start').disabled = false;
+    showResult('Camera error: ' + err, 'error');
   }
 }
 
 async function stopScanner() {
-  if (!scanner || busy) return;
+  if (scanner) {
+    try {
+      await scanner.stop();
+      scanner.clear();
+    } catch (err) {}
+    scanner = null;
+  }
+  document.getElementById('start').disabled = busy;
+}
+
+async function processScan(text) {
+  if (busy || !credentialsReady()) return;
+
+  const token = getToken(text);
+  if (!token) {
+    showResult('Invalid QR code.', 'error');
+    return;
+  }
+
   busy = true;
+  document.getElementById('start').disabled = true;
+  await stopScanner();
+
+  showResult('CHECKING TICKET...');
 
   try {
-    await scanner.stop();
-    scanner.clear();
-    scanner = null;
-    document.getElementById('result').textContent =
-      'Scanner stopped';
-  } catch (error) {
-    document.getElementById('result').textContent =
-      'Stop error: ' + error;
+    const response = await fetch(API, {
+      method: 'POST',
+      redirect: 'follow',
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify({
+        action: 'scan',
+        token: token,
+        pin: document.getElementById('pin').value,
+        staffName: document.getElementById('staff').value.trim()
+      })
+    });
+
+    const json = await response.json();
+
+    if (!json.ok) {
+      showResult(json.error || 'Access denied', 'error');
+      return;
+    }
+
+    const r = json.data;
+
+    if (r.result === 'ACCEPTED') {
+      showResult(
+        'ENTRY APPROVED\n\n' +
+        (r.holder || '') + '\n' +
+        (r.location || ''),
+        'success'
+      );
+
+      if (navigator.vibrate) navigator.vibrate(150);
+
+    } else if (r.result === 'USED') {
+      showResult(
+        'ALREADY USED\n\n' +
+        'ENTRY DENIED\n' +
+        'Previously scanned by: ' +
+        (r.scannedBy || 'Unknown'),
+        'error'
+      );
+
+    } else {
+      showResult(
+        r.message || 'INVALID TICKET',
+        'error'
+      );
+    }
+
+  } catch (err) {
+    showResult(
+      'CONNECTION ERROR\n' +
+      'Ticket status uncertain. Check dashboard before retrying.',
+      'error'
+    );
   } finally {
     busy = false;
+    document.getElementById('start').disabled = false;
   }
 }
-</script>
 
+function manualScan() {
+  processScan(document.getElementById('manual').value);
+}
+</script>
 </body>
 </html>
