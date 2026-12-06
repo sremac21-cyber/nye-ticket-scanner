@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEW YEAR 2027 - Scanner</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<style>
+body {
+  background: #101010;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  padding: 20px;
+}
+h1 {
+  color: #c9a45c;
+  font-size: 24px;
+}
+.panel {
+  max-width: 500px;
+  margin: auto;
+  background: #1b1b1b;
+  border: 1px solid #c9a45c;
+  border-radius: 15px;
+  padding: 20px;
+}
+button {
+  width: 100%;
+  padding: 17px;
+  margin-top: 12px;
+  background: #c9a45c;
+  color: black;
+  border: 0;
+  border-radius: 8px;
+  font-weight: bold;
+  font-size: 16px;
+}
+#reader {
+  width: 100%;
+  margin-top: 15px;
+}
+#result {
+  background: #292929;
+  padding: 15px;
+  margin-top: 15px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+
+<h1>NEW YEAR'S EVE 2027</h1>
+
+<div class="panel">
+  <h2>Entrance Scanner</h2>
+
+  <div id="reader"></div>
+
+  <div id="result">Ready to scan</div>
+
+  <button onclick="startScanner()">
+    START CAMERA SCANNER
+  </button>
+
+  <button onclick="stopScanner()">
+    STOP SCANNER
+  </button>
+</div>
+
+<script>
+let scanner = null;
+let busy = false;
+
+async function startScanner() {
+  if (scanner || busy) return;
+  busy = true;
+
+  const result = document.getElementById('result');
+
+  try {
+    scanner = new Html5Qrcode('reader');
+
+    await scanner.start(
+      { facingMode: 'environment' },
+      { fps: 15, qrbox: 230 },
+      text => {
+        result.style.color = '#56d18b';
+        result.textContent = 'QR CODE DETECTED';
+      },
+      () => {}
+    );
+
+    result.style.color = 'white';
+    result.textContent = 'Camera ready. Scan a QR code.';
+  } catch (error) {
+    scanner = null;
+    result.style.color = '#ef6565';
+    result.textContent = 'Camera error: ' + error;
+  } finally {
+    busy = false;
+  }
+}
+
+async function stopScanner() {
+  if (!scanner || busy) return;
+  busy = true;
+
+  try {
+    await scanner.stop();
+    scanner.clear();
+    scanner = null;
+    document.getElementById('result').textContent =
+      'Scanner stopped';
+  } catch (error) {
+    document.getElementById('result').textContent =
+      'Stop error: ' + error;
+  } finally {
+    busy = false;
+  }
+}
+</script>
+
+</body>
+</html>
